@@ -3,7 +3,7 @@ import authRouter from "./modules/auth/auth.route";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import globalErrorHandler from "./middleware/error.middleware";
-import eventRouter from "./modules/events/event.router";
+import eventRouter from "./modules/events/event.routes";
 const app: Application = express();
 
 app.use(express.json());

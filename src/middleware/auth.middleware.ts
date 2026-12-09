@@ -16,7 +16,6 @@ const auth = (...roles: UserRole[]) => {
       let token = authHeader?.toLowerCase().startsWith("bearer ")
         ? authHeader.slice(7).trim()
         : authHeader;
-      console.log(token);
       if (!token) {
         throw new AppError(401, "Unauthorized Access");
       }
@@ -44,6 +43,7 @@ const auth = (...roles: UserRole[]) => {
       }
 
       req.user = { id: Number(dbUser.id), role: dbUser.role as UserRole };
+      console.log(req.user);
       next();
     } catch (err) {
       next(err);
