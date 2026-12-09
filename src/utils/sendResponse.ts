@@ -1,6 +1,6 @@
 import type { Response } from "express";
 
-type TResponse<T> = {
+type TResponse<T = unknown> = {
   statusCode: number;
   success: boolean;
   message: string;
@@ -8,12 +8,15 @@ type TResponse<T> = {
   error?: unknown;
 };
 
-const sendResponse = <T>(res: Response, data: TResponse<T>) => {
-  res.status(data.statusCode).json({
-    success: data.success,
-    message: data.message,
-    data: data.data,
-    error: data.error,
+const sendResponse = <T = unknown>(
+  res: Response,
+  payload: TResponse<T>,
+): void => {
+  res.status(payload.statusCode).json({
+    success: payload.success,
+    message: payload.message,
+    data: payload.data,
+    ...(payload.error !== undefined ? { error: payload.error } : {}),
   });
 };
 

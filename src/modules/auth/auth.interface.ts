@@ -7,6 +7,16 @@ export interface SignupPayload {
   role?: unknown;
 }
 
+export interface LoginPayload {
+  email?: unknown,
+  password?: unknown
+}
+
+export interface LoginUserInput {
+  email: string,
+  password: string
+}
+
 export interface CreateUserInput {
   name: string;
   email: string;

@@ -4,8 +4,10 @@ import type {
   SignupPayload,
   UserRole,
   CreateUserInput,
+  LoginPayload,
 } from "./auth.interface";
 import { authRepository } from "./auth.repository";
+import { jwtHelpers } from "../../utils/jwtHelpers";
 
 
 const ALLOWED_ROLES: UserRole[] = ["attendee", "organizer"];
@@ -48,6 +50,46 @@ const createUserIntoDB = async (payload: SignupPayload) => {
   return createdUser;
 };
 
+const loginUserIntoDB = async (payload: LoginPayload) => {
+     const email =
+       typeof payload.email === "string"
+         ? payload.email.trim().toLowerCase()
+         : "";
+     const password =
+       typeof payload.password === "string" ? payload.password : "";
+
+     if ( !email || !password) {
+       throw new AppError(400, "Email, and password are required");
+     }
+
+     const user = await authRepository.findUserForLogin({email, password})
+
+       if (user.rowCount === 0) {
+         throw new Error("Invalid Credentials");
+       }
+
+       const matchPassword = await bcrypt.compare(
+         password,
+         user.rows[0].password,
+       );
+
+       if (!matchPassword) {
+         throw new Error("Invalid Credentials");
+       }
+
+       delete user.rows[0].password;
+
+       const jwtPayload = {
+        id: user.id,
+        role: user.role
+       }
+
+       const token = jwtHelpers.generateTokenJWT(jwtPayload);
+       return {token}
+}
+
+
 export const authService = {
   createUserIntoDB,
+  loginUserIntoDB,
 };
