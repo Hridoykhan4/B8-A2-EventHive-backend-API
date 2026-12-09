@@ -3,6 +3,34 @@ import { pool } from "../../database";
 import type { CreateEventPayload, EventResponse } from "./event.interface";
 import AppError from "../../utils/AppError";
 
+
+const getSingleEventFromDB = async(id: number) => {
+    const result = await pool.query<EventResponse>(`
+        SELECT * FROM events WHERE id=$1 LIMIT 1
+        `, [id])
+        const event = result.rows[0];
+        if (!event) {
+          throw new AppError(404, "Event not found");
+        }
+
+        const organizerResult = await pool.query<{id: number; name: string; email: string}> (`
+                SELECT id, name, email
+                FROM users
+                WHERE id = $1
+                LIMIT 1
+            `, [event.organizer_id])
+
+            const organizer = organizerResult.rows[0];
+            if (!organizer) {
+              throw new AppError(404, "Organizer not found");
+            }
+
+        return {
+            ...event,
+            organizer
+        }
+}
+
 const getEventFromDB = async (search: string) => {
 
     const trimmedSearch = typeof search === "string" ? search.trim() : "";
@@ -121,4 +149,5 @@ const createEventIntoDB = async (
 export const eventService = {
   getEventFromDB,
   createEventIntoDB,
+  getSingleEventFromDB
 };

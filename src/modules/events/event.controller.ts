@@ -46,7 +46,33 @@ const organizeEvent: RequestHandler = async (req, res, next) => {
   }
 };
 
+const getEventById: RequestHandler = async (req, res, next) => {
+  try {
+    const rawId = Array.isArray(req.params.id)
+      ? req.params.id[0]
+      : req.params.id;
+    const eventId = Number(rawId);
+
+    if (!rawId || !Number.isInteger(eventId) || eventId <= 0) {
+      throw new AppError(400, "Invalid event id");
+    }
+
+    const event = await eventService.getSingleEventFromDB(eventId);
+
+    const events = await eventService.getSingleEventFromDB(eventId);
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Event retrieved successfully",
+      data: event,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const eventController = {
   getEvents,
   organizeEvent,
+  getEventById,
 };
