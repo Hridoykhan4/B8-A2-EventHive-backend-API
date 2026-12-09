@@ -5,18 +5,22 @@ import jwt, {
 } from "jsonwebtoken";
 import config from "../config";
 
-export const generateTokenJWT = (payload: JwtPayload) => {
-  const expiresIn = (config.JWT_EXPIRES_IN || "7d") as NonNullable<
-    SignOptions["expiresIn"]
-  >;
+type ExpiresIn = NonNullable<SignOptions["expiresIn"]>;
 
-  return jwt.sign(payload, config.JWT_SECRET as Secret, {
-    expiresIn,
-  });
+export const generateTokenJWT = (payload: JwtPayload): string => {
+  const secret = config.JWT_SECRET as Secret;
+  const rawExpiresIn = config.JWT_EXPIRES_IN;
+
+  const signOptions: SignOptions = {};
+  if (rawExpiresIn) {
+    signOptions.expiresIn = rawExpiresIn as ExpiresIn;
+  }
+
+  return jwt.sign(payload, secret, signOptions);
 };
 
-const verifyToken = (token: string) => {
-  return jwt.verify(token, config.JWT_SECRET);
+const verifyToken = (token: string): JwtPayload | string => {
+  return jwt.verify(token, config.JWT_SECRET as Secret);
 };
 
 export const jwtHelpers = {

@@ -1,6 +1,17 @@
-import bcrypt from "bcryptjs";
 import { pool } from "../../database";
-import type { CreateUserInput, LoginUserInput, UserResponse } from "./auth.interface";
+import type {
+  CreateUserInput,
+  LoginUserInput,
+  UserResponse,
+} from "./auth.interface";
+
+export interface LoginUserRecord {
+  id: number;
+  name: string;
+  email: string;
+  password: string;
+  role: "attendee" | "organizer";
+}
 
 const findUserByEmail = async (email: string) => {
   const result = await pool.query<{ id: number; email: string }>(
@@ -22,20 +33,19 @@ const insertUser = async (payload: CreateUserInput) => {
   return result.rows[0];
 };
 
-
-const findUserForLogin = async(payload: LoginUserInput) => {
-  const {email} = payload
-  const user = await pool.query(
+const findUserForLogin = async (
+  payload: LoginUserInput,
+): Promise<LoginUserRecord | null> => {
+  const { email } = payload;
+  const user = await pool.query<LoginUserRecord>(
     `
-      SELECT * FROM users where email=$1
+      SELECT id, name, email, password, role FROM users WHERE email=$1 LIMIT 1
     `,
-  [email]
-  )
+    [email],
+  );
 
- return user
-
-}
-
+  return user.rows[0] ?? null;
+};
 
 export const authRepository = {
   findUserByEmail,

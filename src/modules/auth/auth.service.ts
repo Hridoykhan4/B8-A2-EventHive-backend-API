@@ -9,7 +9,6 @@ import type {
 import { authRepository } from "./auth.repository";
 import { jwtHelpers } from "../../utils/jwtHelpers";
 
-
 const ALLOWED_ROLES: UserRole[] = ["attendee", "organizer"];
 const createUserIntoDB = async (payload: SignupPayload) => {
   const name = typeof payload.name === "string" ? payload.name.trim() : "";
@@ -32,11 +31,11 @@ const createUserIntoDB = async (payload: SignupPayload) => {
     }
     role = payload.role as UserRole;
   }
-  
- const existingUser = await authRepository.findUserByEmail(email);
- if (existingUser) {
-   throw new AppError(409, "Email is already registered");
- }
+
+  const existingUser = await authRepository.findUserByEmail(email);
+  if (existingUser) {
+    throw new AppError(409, "Email is already registered");
+  }
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -51,43 +50,43 @@ const createUserIntoDB = async (payload: SignupPayload) => {
 };
 
 const loginUserIntoDB = async (payload: LoginPayload) => {
-     const email =
-       typeof payload.email === "string"
-         ? payload.email.trim().toLowerCase()
-         : "";
-     const password =
-       typeof payload.password === "string" ? payload.password : "";
+  const email =
+    typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+  const password = typeof payload.password === "string" ? payload.password : "";
 
-     if ( !email || !password) {
-       throw new AppError(400, "Email, and password are required");
-     }
+  if (!email || !password) {
+    throw new AppError(400, "Email, and password are required");
+  }
 
-     const user = await authRepository.findUserForLogin({email, password})
+  const result = await authRepository.findUserForLogin({ email, password });
+  const dbUser = result;
 
-       if (user.rowCount === 0) {
-         throw new Error("Invalid Credentials");
-       }
+  if (!dbUser) {
+    throw new AppError(401, "Invalid email or password");
+  }
 
-       const matchPassword = await bcrypt.compare(
-         password,
-         user.rows[0].password,
-       );
+  const isPasswordMatched = await bcrypt.compare(password, dbUser.password);
 
-       if (!matchPassword) {
-         throw new Error("Invalid Credentials");
-       }
+  if (!isPasswordMatched) {
+    throw new Error("Invalid Credentials");
+  }
 
-       delete user.rows[0].password;
+  const jwtPayload = {
+    id: dbUser.id,
+    role: dbUser.role,
+  };
 
-       const jwtPayload = {
-        id: user.id,
-        role: user.role
-       }
-
-       const token = jwtHelpers.generateTokenJWT(jwtPayload);
-       return {token}
-}
-
+  const token = jwtHelpers.generateTokenJWT(jwtPayload);
+  return {
+    token,
+    user: {
+      id: dbUser.id,
+      name: dbUser.name,
+      email: dbUser.email,
+      role: dbUser.role,
+    },
+  };
+};
 
 export const authService = {
   createUserIntoDB,

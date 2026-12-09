@@ -24,9 +24,9 @@ const createUser: RequestHandler = async (req, res, next) => {
 
 const loginUser: RequestHandler = async(req, res, next) => {
   try{
-    const loggedUser = await authService.loginUserIntoDB(req.body)
-    console.log(loggedUser);
-    res.send([])
+    const loggedInData = await authService.loginUserIntoDB(req.body)
+    console.log(loggedInData);
+    sendResponse(res, {message: "Login Successful", data: loggedInData, statusCode: 200, success: true})
   }
   catch(err) {
     next(err)
