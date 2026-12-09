@@ -3,12 +3,17 @@ import authRouter from "./modules/auth/auth.route";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import globalErrorHandler from "./middleware/error.middleware";
+import eventRouter from "./modules/events/event.router";
 const app: Application = express();
 
 app.use(express.json());
 app.use(cookieParser());
 app.use(cors());
+
+
 app.use("/api/v1/auth", authRouter);
+app.use('/api/v1/events', eventRouter)
+
 
 app.get("/", (req, res) => {
   res.status(200).json({
