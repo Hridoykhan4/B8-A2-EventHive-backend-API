@@ -28,7 +28,7 @@ const auth = (...roles: UserRole[]) => {
       const result = await pool.query<{ id: number; role: UserRole }>(
         `
                     SELECT id, role FROM users WHERE id=$1 LIMIT 1
-                `,
+        `,
         [decode.id],
       );
 
@@ -43,7 +43,6 @@ const auth = (...roles: UserRole[]) => {
       }
 
       req.user = { id: Number(dbUser.id), role: dbUser.role as UserRole };
-      console.log(req.user);
       next();
     } catch (err) {
       next(err);

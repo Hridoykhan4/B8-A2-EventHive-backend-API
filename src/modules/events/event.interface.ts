@@ -26,3 +26,14 @@ export interface EventResponse extends Omit<CreateEventInput, 'price'> {
   created_at: string | Date;
   updated_at: string | Date;
 }
+
+
+export const UPDATABLE_EVENT_FIELDS = [
+  "title",
+  "description",
+  "category",
+  "date",
+  "location",
+  "total_seats",
+  "price",
+] as const;
