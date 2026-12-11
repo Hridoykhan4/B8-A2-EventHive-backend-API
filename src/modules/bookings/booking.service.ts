@@ -1,19 +1,27 @@
 import { pool } from "../../database";
-import type { UserBookingItem } from "./booking.interface";
+import AppError from "../../utils/AppError";
+import type {
+  BookEventTicketsPayload,
+  CancelledBookingResponse,
+  CreatedBookingResponse,
+  UserBookingItem,
+} from "./booking.interface";
 
-const getUserBookingsFromDB = async(userId: number) : Promise<UserBookingItem[]> => {
-    const result = await pool.query<{
-      id: number;
-      tickets_booked: number;
-      total_price: string;
-      status: "confirmed" | "cancelled";
-      created_at: string;
-      event_id: number;
-      event_title: string;
-      event_date: string;
-      event_location: string;
-    }>(
-      `
+const getUserBookingsFromDB = async (
+  userId: number,
+): Promise<UserBookingItem[]> => {
+  const result = await pool.query<{
+    id: number;
+    tickets_booked: number;
+    total_price: string;
+    status: "confirmed" | "cancelled";
+    created_at: string;
+    event_id: number;
+    event_title: string;
+    event_date: string;
+    event_location: string;
+  }>(
+    `
             SELECT 
             b.id,
             b.tickets_booked,
@@ -29,27 +37,130 @@ const getUserBookingsFromDB = async(userId: number) : Promise<UserBookingItem[]>
             WHERE b.attendee_id = $1
             ORDER BY b.created_at DESC
       `,
-      [userId],
+    [userId],
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    event: {
+      id: row.event_id,
+      title: row.event_title,
+      date: row.event_date,
+      location: row.event_location,
+    },
+    tickets_booked: row.tickets_booked,
+    total_price: row.total_price,
+    status: row.status,
+    created_at: row.created_at,
+  }));
+};
+
+const bookEventTicketsInDB = async (
+  payload: BookEventTicketsPayload,
+  userId: number,
+): Promise<CreatedBookingResponse> => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const eventResult = await client.query<{
+      id: number;
+      date: string | Date;
+      price: string | number;
+      available_seats: number;
+      organizer_id: number;
+    }>(
+      `
+        SELECT id, organizer_id, date, price, available_seats
+        FROM events
+        WHERE id = $1
+        FOR UPDATE
+      `,
+      [payload.event_id],
     );
 
+    const event = eventResult.rows[0];
 
-    return result.rows.map((row) => ({
-      id: row.id,
-      event: {
-        id: row.event_id,
-        title: row.event_title,
-        date: row.event_date,
-        location: row.event_location,
-      },
-      tickets_booked: row.tickets_booked,
-      total_price: row.total_price,
-      status: row.status,
-      created_at: row.created_at,
-    }));
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+   if (Number(event.organizer_id) === Number(userId)) {
+     throw new AppError(403, "Organizers cannot book their own events");
+   }
+
+    const eventTime = new Date(event.date).getTime();
+    if (Number.isNaN(eventTime) || eventTime <= Date.now()) {
+      throw new AppError(400, "Cannot book tickets for a past event");
+    }
+
+    if (event.available_seats < payload.tickets_booked) {
+      throw new AppError(400, "Not enough available seats");
+    }
+
+    const unitPrice = Number(event.price);
+    const totalPrice = (unitPrice * payload.tickets_booked).toFixed(2);
+
+    const bookingResult = await client.query<CreatedBookingResponse>(
+      `
+                INSERT INTO bookings(
+                    event_id,
+                    attendee_id,
+                    tickets_booked,
+                    total_price,
+                    status
+                )
+                VALUES ($1, $2, $3, $4, 'confirmed')
+                RETURNING
+                id,
+                event_id,
+                attendee_id,
+                tickets_booked,
+                total_price,
+                status,
+                created_at
+            
+            `,
+      [payload.event_id, userId, payload.tickets_booked, totalPrice],
+    );
+
+    const createdBooking = bookingResult.rows[0];
+    if (!createdBooking) {
+      throw new AppError(500, "Failed to create booking");
+    }
+
+    await client.query(
+      `
+            UPDATE events
+            SET
+                available_seats = available_seats - $1,
+                updated_at = NOW()        
+                WHERE id = $2
+        `,
+      [payload.tickets_booked, payload.event_id],
+    );
+
+    await client.query("COMMIT");
+
+    return createdBooking;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+const cancelBookingInDB = async (bookingId: number, userId: number) : Promise<CancelledBookingResponse> => {
+
 
 
 }
+
 
 export const bookingService = {
-    getUserBookingsFromDB
-}
+  getUserBookingsFromDB,
+  bookEventTicketsInDB,
+  cancelBookingInDB
+};
