@@ -11,4 +11,6 @@
 
    done --- Protected route should allow Authorization: Bearer token & also Authorization: token, Missing, malformed, expired or invalid token → 401.
 
+
+   Host PostgreSQL database on NeonDB, Supabase, or Aiven.
 */
