@@ -85,11 +85,17 @@ const cancelBooking: RequestHandler = async (req, res, next) => {
     if (!Number.isInteger(bookingId) || bookingId <= 0) {
       throw new AppError(400, "Invalid booking id");
     }
-const cancelledBooking = await bookingService.cancelBookingInDB(
-  bookingId,
-  Number(userId),
-);
+    const cancelledBooking = await bookingService.cancelBookingInDB(
+      bookingId,
+      Number(userId),
+    );
 
+    sendResponse(res, {
+      statusCode: 200,
+      success: true,
+      message: "Booking cancelled successfully",
+      data: cancelledBooking,
+    });
   } catch (err) {
     next(err);
   }

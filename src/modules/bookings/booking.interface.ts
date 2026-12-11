@@ -37,4 +37,5 @@ export interface CancelledBookingResponse {
   total_price: string;
   status: "confirmed" | "cancelled";
   created_at: string;
+  updated_at: string
 }

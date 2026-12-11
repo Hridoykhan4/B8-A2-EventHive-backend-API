@@ -86,9 +86,9 @@ const bookEventTicketsInDB = async (
       throw new AppError(404, "Event not found");
     }
 
-   if (Number(event.organizer_id) === Number(userId)) {
-     throw new AppError(403, "Organizers cannot book their own events");
-   }
+    if (Number(event.organizer_id) === Number(userId)) {
+      throw new AppError(403, "Organizers cannot book their own events");
+    }
 
     const eventTime = new Date(event.date).getTime();
     if (Number.isNaN(eventTime) || eventTime <= Date.now()) {
@@ -96,7 +96,7 @@ const bookEventTicketsInDB = async (
     }
 
     if (event.available_seats < payload.tickets_booked) {
-      throw new AppError(400, "Not enough available seats");
+      throw new AppError(400, "Insufficient available seats for this event");
     }
 
     const unitPrice = Number(event.price);
@@ -152,15 +152,131 @@ const bookEventTicketsInDB = async (
   }
 };
 
-const cancelBookingInDB = async (bookingId: number, userId: number) : Promise<CancelledBookingResponse> => {
+const cancelBookingInDB = async (
+  bookingId: number,
+  userId: number,
+): Promise<CancelledBookingResponse> => {
+  const client = await pool.connect();
 
+  try {
+    await client.query("BEGIN");
 
+    const bookingResult = await client.query<{
+      id: number;
+      event_id: number;
+      attendee_id: number;
+      tickets_booked: number;
+      total_price: string;
+      status: "confirmed" | "cancelled";
+      created_at: string;
+      updated_at: string;
+    }>(
+      `
+            SELECT 
+           id,
+          event_id,
+          attendee_id,
+          tickets_booked,
+          total_price,
+          status,
+          created_at,
+          updated_at
+          FROM bookings
+          WHERE id = $1
+          FOR UPDATE       
+            `,
+      [bookingId],
+    );
 
-}
+    const booking = bookingResult.rows[0];
 
+    if (!booking) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    if (Number(booking.attendee_id) !== Number(userId)) {
+      throw new AppError(403, "You are not allowed to cancel this booking");
+    }
+
+    if (booking.status === "cancelled") {
+      throw new AppError(400, "Booking is already cancelled");
+    }
+
+    const eventResult = await client.query<{
+      id: number;
+      date: string | Date;
+      available_seats: number;
+    }>(
+      `
+            SELECT id, date, available_seats
+            FROM events
+            WHERE id=$1
+            FOR UPDATE
+        `,
+      [booking.event_id],
+    );
+
+    const event = eventResult.rows[0];
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+
+    const eventTime = new Date(event.date).getTime();
+    if (Number.isNaN(eventTime) || eventTime <= Date.now()) {
+      throw new AppError(
+        400,
+        "Cannot cancel booking for a past or started event",
+      );
+    }
+
+    const updatedBookingResult = await client.query<CancelledBookingResponse>(
+      `
+            UPDATE bookings
+            SET status = 'cancelled'
+            WHERE id = $1
+            RETURNING 
+            id,
+          event_id,
+          attendee_id,
+          tickets_booked,
+          total_price,
+          status,
+          created_at,
+          updated_at
+            
+            `,
+      [bookingId],
+    );
+
+    const cancelledBooking = updatedBookingResult.rows[0];
+    if (!cancelledBooking) {
+      throw new AppError(500, "Failed to cancel booking");
+    }
+
+    await client.query(
+      `
+            UPDATE events
+            SET
+                available_seats = available_seats + $1,
+                updated_at = NOW()
+                where id = $2
+        `,
+      [booking.tickets_booked, booking.event_id],
+    );
+
+    await client.query("COMMIT");
+
+    return cancelledBooking;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
 
 export const bookingService = {
   getUserBookingsFromDB,
   bookEventTicketsInDB,
-  cancelBookingInDB
+  cancelBookingInDB,
 };
